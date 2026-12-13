@@ -251,6 +251,8 @@ extern "C" int gdx_workshop_texture_packs_enabled(void);
 extern "C" const char* GdxWorkshopLookupOverridePath(const char* key);
 extern "C" uint32_t GdxWorkshopPackEpoch(void);
 extern "C" const char* GdxWorkshopLookupOverridePathMinSize(const char* key, size_t minBytes);
+// Venue texture-bank pack override (issue #70), defined after the venue segment loader below.
+extern "C" const char* gdx_venue_bank_override_path(uintptr_t source);
 
 namespace {
 
@@ -6418,6 +6420,16 @@ class N64DisplayListAdapter {
                                     w1IsHostPointer ? stubResolved : translated, settimgEpoch);
                                 packViaRdram = packPath != nullptr;
                             }
+                            // Venue texture banks (issue #70): road, wall and pipe textures sample the
+                            // decoded venue image in gSegments[0x0A] (or a Course Edit road theme's
+                            // bank) at a fixed slot offset. None of the probes above key those, so
+                            // map the slot back to its dump key, <venue>_textures/D_A<off>_<suffix>.
+                            if (packPath == nullptr && !generatedPortrait) {
+                                const uintptr_t venueSource = w1IsHostPointer ? stubResolved : translated;
+                                if (venueSource != 0) {
+                                    packPath = gdx_venue_bank_override_path(venueSource);
+                                }
+                            }
                         }
                         if (packPath) {
                             texCensusPath = packViaRdram ? "pack-o2r-rdram" : "pack-o2r";
@@ -8537,6 +8549,48 @@ static const void* const kGdxVenueSegmentSymbols[] = {
     D_A000000_26D780, // Ending
 };
 
+// Dump/pack key parts for each venue bank, in kGdxVenueSegmentSymbols order. The texture dump names
+// bank slots <folder>/D_A<offset>_<suffix> (e.g. fire_field_textures/D_A003000_25F360), so packs
+// built from a dump already carry these keys.
+struct GdxVenueTextureKeyParts {
+    const char* folder;
+    const char* suffix;
+};
+static const GdxVenueTextureKeyParts kGdxVenueTextureKeys[] = {
+    { "mute_city_textures", "235130" },     { "port_town_textures", "239A80" },
+    { "big_blue_textures", "23EC50" },      { "sand_ocean_textures", "243D90" },
+    { "devils_forest_textures", "24A270" }, { "white_land_textures", "2507F0" },
+    { "sector_textures", "255100" },        { "red_canyon_textures", "259600" },
+    { "fire_field_textures", "25F360" },    { "silence_textures", "266C20" },
+    { "ending_venue_textures", "26D780" },
+};
+static_assert(std::size(kGdxVenueTextureKeys) == std::size(kGdxVenueSegmentSymbols),
+              "venue texture key table must match the venue symbol table");
+
+// Decoded image base of each venue bank, recorded by the venue binder and the road-theme lookup
+// (game thread) and read by the SETTIMG pack probe (graphics thread). Decoded segment images are
+// never evicted, so a recorded base stays valid for the session.
+static std::atomic<uintptr_t> sGdxVenueBankBases[std::size(kGdxVenueSegmentSymbols)] = {};
+
+static void GdxRecordVenueBankBase(int venue, uintptr_t base) {
+    if (venue >= 0 && static_cast<size_t>(venue) < std::size(sGdxVenueBankBases) && base != 0) {
+        sGdxVenueBankBases[venue].store(base, std::memory_order_release);
+    }
+}
+
+// Slot offset -> true when `offset` is the start of a dumped texture in a venue bank: the eleven
+// 0x1000-byte banks (64x32 RGBA16, or 128x16 for D_A007000) and, past them, the seven 576-byte
+// Road-Type preview icons (24x12 RGBA16) at 0xB000 + n*0x240.
+static bool GdxIsVenueBankSlot(uintptr_t offset) {
+    if (offset <= 0xA000u) {
+        return (offset & 0xFFFu) == 0;
+    }
+    if (offset >= 0xB000u && offset <= 0xBD80u) {
+        return ((offset - 0xB000u) % 0x240u) == 0;
+    }
+    return false;
+}
+
 // Decode the runtime-expensive asset segments at BOOT, so first use during play is a cache hit.
 //
 // WHY: the asset stalls were attributed by measurement, killing four theories in sequence.
@@ -8679,7 +8733,52 @@ extern "C" int gdx_load_venue_texture_segment(int venue) {
         gdx_port_logf("[segment] loaded venue=%d segment=10 base=%p symbol=%08X offset=%08X\n",
                       venue, reinterpret_cast<void*>(base), symbol, offset);
     }
+    GdxRecordVenueBankBase(venue, base);
     return 1;
+}
+
+/* Texture-pack override for a venue texture-bank slot (issue #70). `source` is the resolved texel
+   pointer of a SETTIMG. When it is the start of a dumped slot inside a recorded venue bank, returns
+   the pack path for <folder>/D_A<offset>_<suffix>, else NULL. The live segment-0x0A venue is tried
+   first so the race venue wins over any other recorded bank. Graphics thread; callers gate on
+   gdx_workshop_texture_packs_enabled(). */
+extern "C" const char* gdx_venue_bank_override_path(uintptr_t source) {
+    if (source == 0) {
+        return nullptr;
+    }
+    // Venue image span checked here: 11 banks plus the 7 EK preview icons end at 0xBFC0.
+    constexpr uintptr_t kVenueImageSpan = 0xC000u;
+    const uintptr_t live = static_cast<uintptr_t>(gSegments[0x0A]);
+    int venue = -1;
+    uintptr_t offset = 0;
+    for (int pass = 0; pass < 2 && venue < 0; ++pass) {
+        for (size_t i = 0; i < std::size(sGdxVenueBankBases); ++i) {
+            const uintptr_t base = sGdxVenueBankBases[i].load(std::memory_order_acquire);
+            if (base == 0 || (pass == 0 && base != live)) {
+                continue;
+            }
+            if (source >= base && source - base < kVenueImageSpan && GdxIsVenueBankSlot(source - base)) {
+                venue = static_cast<int>(i);
+                offset = source - base;
+                break;
+            }
+        }
+    }
+    if (venue < 0) {
+        return nullptr;
+    }
+
+    char key[96];
+    std::snprintf(key, sizeof(key), "%s/D_A%06X_%s", kGdxVenueTextureKeys[venue].folder,
+                  static_cast<unsigned>(offset), kGdxVenueTextureKeys[venue].suffix);
+    const char* path = GdxWorkshopLookupOverridePath(key);
+
+    // [pack] venue-bank decision trace, capped like the other [pack] diagnostics.
+    static std::atomic<int> sVenueBankLogs{0};
+    if (sVenueBankLogs.fetch_add(1, std::memory_order_relaxed) < 24) {
+        gdx_port_logf("[pack] venue bank key=%s override=%s\n", key, path ? path : "(none)");
+    }
+    return path;
 }
 
 /* Road themes (decomp course.c): the decoded texture bank of a venue, for a Course Edit segment that wears
@@ -8708,6 +8807,7 @@ extern "C" void* gdx_venue_road_bank(int venue) {
             return nullptr;
         }
         sBases[venue] = base;
+        GdxRecordVenueBankBase(venue, base);
     }
     return (sBases[venue] == gSegments[0x0A]) ? nullptr : reinterpret_cast<void*>(sBases[venue]);
 }
