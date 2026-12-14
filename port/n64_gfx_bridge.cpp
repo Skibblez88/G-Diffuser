@@ -253,6 +253,10 @@ extern "C" uint32_t GdxWorkshopPackEpoch(void);
 extern "C" const char* GdxWorkshopLookupOverridePathMinSize(const char* key, size_t minBytes);
 // Venue texture-bank pack override (issue #70), defined after the venue segment loader below.
 extern "C" const char* gdx_venue_bank_override_path(uintptr_t source);
+// course_track_gfx (segment 8) pack override, defined next to the venue one.
+extern "C" const char* gdx_track_gfx_override_path(uintptr_t source);
+// port/gen/AssetBindings.c: O2R key of the asset starting at `offset` in the segment image at ROM `rom_base`.
+extern "C" const char* gdx_find_o2r_key_by_segment_offset(unsigned int rom_base, unsigned int offset);
 
 namespace {
 
@@ -6428,6 +6432,11 @@ class N64DisplayListAdapter {
                                 const uintptr_t venueSource = w1IsHostPointer ? stubResolved : translated;
                                 if (venueSource != 0) {
                                     packPath = gdx_venue_bank_override_path(venueSource);
+                                    // Shared track decoration (start gate, rails, signs, dash/dirt/pit
+                                    // surfaces) samples the decoded course_track_gfx image in segment 8.
+                                    if (packPath == nullptr) {
+                                        packPath = gdx_track_gfx_override_path(venueSource);
+                                    }
                                 }
                             }
                         }
@@ -8777,6 +8786,49 @@ extern "C" const char* gdx_venue_bank_override_path(uintptr_t source) {
     static std::atomic<int> sVenueBankLogs{0};
     if (sVenueBankLogs.fetch_add(1, std::memory_order_relaxed) < 24) {
         gdx_port_logf("[pack] venue bank key=%s override=%s\n", key, path ? path : "(none)");
+    }
+    return path;
+}
+
+/* Texture-pack override for the shared course_track_gfx image (segment 8: start gate, rails, signs,
+   dash/dirt/pit/jump surfaces). The image is decoded once and bound to gSegments[8] for every
+   course, so a texel pointer inside it maps to (ROM image, offset) and from there to the dump key
+   via the generated binding table, e.g. course_track_gfx/D_8010008. Only exact asset starts match.
+   The tall-building window at +0x14A20 is skipped: the game rewrites it with each venue's own
+   texture, so one pack key there would replace every venue's buildings at once. Graphics thread
+   only (the offset cache is unsynchronised); callers gate on gdx_workshop_texture_packs_enabled(). */
+extern "C" const char* gdx_track_gfx_override_path(uintptr_t source) {
+    constexpr unsigned int kTrackGfxRomBase = 0x0016C8A0u;  // course_track_gfx, AssetBindings.c
+    constexpr uintptr_t kTrackGfxImageSize = 0x00022500u;    // decoded image size, same table
+    constexpr uintptr_t kBuildingWindowStart = 0x14A20u;
+    constexpr uintptr_t kBuildingWindowEnd = kBuildingWindowStart + 0x800u;
+    const uintptr_t base = static_cast<uintptr_t>(gSegments[8]);
+    if (source == 0 || base == 0 || source < base || source - base >= kTrackGfxImageSize) {
+        return nullptr;
+    }
+    const uintptr_t offset = source - base;
+    if (offset >= kBuildingWindowStart && offset < kBuildingWindowEnd) {
+        return nullptr;
+    }
+
+    // offset -> key; NULL entries cache "no asset starts here" so interior samples stay cheap.
+    static std::unordered_map<uint32_t, const char*> sKeyByOffset;
+    const char* key = nullptr;
+    const auto found = sKeyByOffset.find(static_cast<uint32_t>(offset));
+    if (found != sKeyByOffset.end()) {
+        key = found->second;
+    } else {
+        key = gdx_find_o2r_key_by_segment_offset(kTrackGfxRomBase, static_cast<unsigned int>(offset));
+        sKeyByOffset.emplace(static_cast<uint32_t>(offset), key);
+    }
+    if (key == nullptr) {
+        return nullptr;
+    }
+    const char* path = GdxWorkshopLookupOverridePath(key);
+
+    static std::atomic<int> sTrackGfxLogs{0};
+    if (sTrackGfxLogs.fetch_add(1, std::memory_order_relaxed) < 32) {
+        gdx_port_logf("[pack] track gfx key=%s override=%s\n", key, path ? path : "(none)");
     }
     return path;
 }

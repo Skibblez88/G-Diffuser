@@ -7337,6 +7337,18 @@ const char* gdx_find_o2r_key_by_abs_rom_offset(unsigned int abs_rom_offset) {
     return NULL;
 }
 
+/* O2R key of the asset at exactly `offset` inside the segment image that starts at ROM `rom_base`,
+ * compressed (MIO0) images included -- the decoded image is addressed by offset. NULL when no
+ * asset starts there. Used by the texture-pack probe for decoded segment images (issue #70). */
+const char* gdx_find_o2r_key_by_segment_offset(unsigned int rom_base, unsigned int offset) {
+    int i;
+    for (i = 0; sAssetSegmentMap[i].sym != NULL; i++) {
+        if (sAssetSegmentMap[i].rom_base == rom_base && sAssetSegmentMap[i].offset == offset)
+            return sAssetSegmentMap[i].o2r_key;
+    }
+    return NULL;
+}
+
 typedef struct { unsigned char segment; unsigned int rom_base; unsigned int offset; unsigned int size; unsigned char kind; } GdxAssetFixupEntry;
 static const GdxAssetFixupEntry sAssetFixups[] = {
     { 0x04u, 0x001535B0U, 0x00000000U, 0x000000B8U, 1u },
