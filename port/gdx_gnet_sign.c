@@ -3,6 +3,8 @@
  */
 #include "gdx_gnet_sign.h"
 
+void (*gGdxGnetSignComposedHook)(const unsigned char* out, unsigned int size) = 0;
+
 static int map_valid(const GdxGnetSignMap* map, const unsigned char* const* sources) {
     unsigned i;
 
@@ -51,6 +53,9 @@ int gdx_gnet_sign_compose(const GdxGnetSignMap* map, const unsigned char* const*
 
         out[literal->pixel * 2u] = (unsigned char) (literal->value >> 8);
         out[literal->pixel * 2u + 1u] = (unsigned char) (literal->value & 0xFFu);
+    }
+    if (gGdxGnetSignComposedHook != 0) {
+        gGdxGnetSignComposedHook(out, GDX_GNET_SIGN_SIZE);
     }
     return 1;
 }

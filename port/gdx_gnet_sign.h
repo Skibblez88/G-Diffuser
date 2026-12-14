@@ -54,6 +54,11 @@ extern const GdxGnetSignMap gGdxGnetSignMap;
  * uses is NULL, or the map names a source or pixel out of range. */
 int gdx_gnet_sign_compose(const GdxGnetSignMap* map, const unsigned char* const* sources, unsigned char* out);
 
+/* Called with `out` and GDX_GNET_SIGN_SIZE after a successful compose, when set. The game sets it at startup
+ * (port/AssetLoader.cpp) to register the card under the texture-pack key "port/aMenuSignGnetTex"; it stays NULL
+ * in the unit tests, which link this file alone. */
+extern void (*gGdxGnetSignComposedHook)(const unsigned char* out, unsigned int size);
+
 #ifdef __cplusplus
 }
 #endif

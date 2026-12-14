@@ -6,6 +6,8 @@
 #include "ship/Context.h"
 #include "ship/resource/ResourceManager.h"
 
+#include "gdx_gnet_sign.h"
+
 #include <cstddef>
 #include <cstring>
 #include <string>
@@ -148,6 +150,22 @@ extern "C" void GDiffuser_RegisterLoadedAssetBuffer(const void* buffer, size_t s
 
     gLoadedAssetBuffers.push_back({ ptr, size, key });
 }
+
+/* The G-NET menu card (port/gdx_gnet_sign.h) is composed into a static buffer with no archive identity, so texture
+ * packs had no key for it. Registering the composed buffer gives the SETTIMG pack probe an exact-base match, the
+ * same path the stock mode signs take: a pack replaces it with textures/pack/port/aMenuSignGnetTex (64x86 RGBA16). */
+static void GdxRegisterGnetSignCard(const unsigned char* out, unsigned int size) {
+    GDiffuser_RegisterLoadedAssetBuffer(out, size, "port/aMenuSignGnetTex");
+}
+
+namespace {
+struct GdxGnetSignHookInstaller {
+    GdxGnetSignHookInstaller() {
+        gGdxGnetSignComposedHook = GdxRegisterGnetSignCard;
+    }
+};
+GdxGnetSignHookInstaller sGdxGnetSignHookInstaller;
+} // namespace
 
 /* Containing-range variant of the lookup below, for per-tile atlas overrides
  * (devdocs/MODDING_ATLAS_DESIGN.md; mechanism corrected in devdocs/POST_1_0_SCOPING.md): a band
