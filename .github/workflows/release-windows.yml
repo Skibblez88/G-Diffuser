@@ -40,6 +40,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Apply G-Diffuser renderer patches
+        run: python tools/apply_renderer_patches.py
+
       - name: Install Python build dependencies
         # CMake checks for the interpreter but cannot check for modules, so a missing one would
         # otherwise surface mid-build as a ModuleNotFoundError.
