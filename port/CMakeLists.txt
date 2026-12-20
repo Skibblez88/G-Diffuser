@@ -528,6 +528,7 @@ gdx_add_main_target(G-Diffuser
     gdx_imgui_nav.cpp
     gdx_workshop.cpp
     gdx_alt_assets.cpp
+    gdx_select_bg.cpp            # per-pilot settings-screen backgrounds from texture packs
     gdx_audio_seq_packs.cpp      # stage-2 audio modding; hooks live in decomp/src/audio/*/lib/load.c
     gdx_audio_sample_packs.cpp   # stage-3 audio modding; hook lives in decomp/src/audio/disk/lib/load.c
     gdx_audio_soundfont_packs.cpp # stage-4 audio modding; hooks live in decomp/src/audio/disk/lib/load.c
@@ -2524,6 +2525,7 @@ if(GDX_BUILD_JP AND NOT ANDROID)
         gdx_imgui_nav.cpp
         gdx_workshop.cpp
         gdx_alt_assets.cpp
+        gdx_select_bg.cpp
         gdx_audio_seq_packs.cpp
         gdx_audio_sample_packs.cpp
         gdx_audio_soundfont_packs.cpp

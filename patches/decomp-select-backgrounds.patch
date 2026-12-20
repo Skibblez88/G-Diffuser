@@ -1,0 +1,75 @@
+diff --git a/src/game/object.c b/src/game/object.c
+index a49fffb..5913eff 100644
+--- a/src/game/object.c
++++ b/src/game/object.c
+@@ -1249,6 +1249,12 @@ Gfx* Object_Draw(Gfx* gfx, Object* object) {
+             break;
+         case OBJECT_MACHINE_SETTINGS_BACKGROUND:
+             gfx = func_8007AC48(gfx, 24, 24, 24);
++#ifdef PORT
++            {
++                extern Gfx* MachineSettings_CustomBackgroundDraw(Gfx * gfx);
++                gfx = MachineSettings_CustomBackgroundDraw(gfx);
++            }
++#endif
+             break;
+         case OBJECT_MACHINE_SELECT_HEADER:
+             gfx = MachineSelect_HeaderDraw(gfx, object);
+diff --git a/src/overlays/ovl_i4/machine.c b/src/overlays/ovl_i4/machine.c
+index 2f51584..c08f640 100644
+--- a/src/overlays/ovl_i4/machine.c
++++ b/src/overlays/ovl_i4/machine.c
+@@ -1380,6 +1380,42 @@ Gfx* func_i4_80117BE0(Gfx* gfx, Object* arg1) {
+ 
+ extern unk_800E3F28 D_800E3F28[];
+ 
++#ifdef PORT
++/* port/gdx_select_bg.cpp: per-pilot full-screen backgrounds a texture pack may supply. NULL when the mounted packs
++ * have none for this pilot, in which case the stock grey fill and shared portrait frame stay. */
++extern void* gdx_select_bg_texture(s32 pilot);
++extern int gdx_widescreen_ui_active(void);
++
++static void* MachineSettings_CustomBackground(void) {
++    if (gNumPlayers != 1) {
++        return NULL;
++    }
++    return gdx_select_bg_texture(gRacers[0].character);
++}
++
++/* Drawn by object.c right after the stock grey fill of OBJECT_MACHINE_SETTINGS_BACKGROUND. */
++Gfx* MachineSettings_CustomBackgroundDraw(Gfx* gfx) {
++    void* tex = MachineSettings_CustomBackground();
++    s32 wide;
++
++    if (tex == NULL) {
++        return gfx;
++    }
++    wide = gdx_widescreen_ui_active();
++    gDPPipeSync(gfx++);
++    gDPSetScissor(gfx++, G_SC_NON_INTERLACE, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
++    if (wide) {
++        gSPSetExtraGeometryMode(gfx++, G_EX_WIDESCREEN_STRETCH);
++    }
++    gfx = func_8007B14C(gfx, tex, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, 0, 0);
++    gDPPipeSync(gfx++);
++    if (wide) {
++        gSPClearExtraGeometryMode(gfx++, G_EX_WIDESCREEN_STRETCH);
++    }
++    return gfx;
++}
++#endif
++
+ Gfx* MachineSettings_PortraitDraw(Gfx* gfx, Object* portraitObj) {
+     s32 playerIndex;
+     const s32* positions;
+@@ -1388,6 +1424,10 @@ Gfx* MachineSettings_PortraitDraw(Gfx* gfx, Object* portraitObj) {
+     positions = &D_i4_8011D6C4[playerIndex * 2];
+     switch (gNumPlayers) {
+         case 1:
++#ifdef PORT
++            /* A pilot with a full-screen background drops the shared framed backdrop. */
++            if (MachineSettings_CustomBackground() == NULL)
++#endif
+             gfx = func_80078EA0_impl(gfx, sPortraitBackgroundCompTexInfo, OBJECT_LEFT(portraitObj),
+                                      OBJECT_TOP(portraitObj), 0, 0, 0, 1.0f, 1.0f, true);
+             gfx = func_80078F80_impl(gfx, &D_800E3F28[OBJECT_CACHE_INDEX(portraitObj)], OBJECT_LEFT(portraitObj),

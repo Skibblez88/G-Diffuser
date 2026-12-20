@@ -1,4 +1,4 @@
-"""Apply G-Diffuser's renderer patches to the libultraship submodule.
+"""Apply G-Diffuser's patches to their submodules (patches/<submodule>-<name>.patch).
 
 Uses `git apply`, retrying with CRLF-tolerant settings, because Windows checkouts may convert the
 submodule's line endings. Fails the build loudly if a patch no longer applies.
@@ -6,8 +6,11 @@ submodule's line endings. Fails the build loudly if a patch no longer applies.
 import pathlib, subprocess, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
-lus = root / "libultraship"
-for patch in sorted((root / "patches").glob("libultraship-*.patch")):
+# patches/<submodule>-<name>.patch applies to that submodule (libultraship, decomp, ...).
+for patch in sorted((root / "patches").glob("*.patch")):
+    lus = root / patch.name.split("-", 1)[0]
+    if not lus.is_dir():
+        sys.exit(f"{patch.name}: no submodule directory {lus.name}")
     for extra in ([], ["--ignore-whitespace"]):
         r = subprocess.run(["git", "-C", str(lus), "apply", "--whitespace=nowarn", *extra, str(patch)],
                            capture_output=True, text=True)
