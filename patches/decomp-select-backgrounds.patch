@@ -50,7 +50,7 @@ index 2f51584..c08f640 100644
 +    if (wide) {
 +        gSPSetExtraGeometryMode(gfx++, G_EX_WIDESCREEN_STRETCH);
 +    }
-+    gfx = func_8007B14C(gfx, tex, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, 0, 0);
++    gfx = func_8007B14C(gfx, tex, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, G_IM_FMT_RGBA, G_IM_SIZ_32b, 0, 0, 0, 0);
 +    gDPPipeSync(gfx++);
 +    if (wide) {
 +        gSPClearExtraGeometryMode(gfx++, G_EX_WIDESCREEN_STRETCH);
