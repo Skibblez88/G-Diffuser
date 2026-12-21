@@ -2,7 +2,7 @@
  *
  * Stock draws a flat grey fill behind the settings screen and one shared framed image behind every pilot's
  * portrait. A texture pack can now ship one full-screen background per pilot at
- *     textures/pack/port/selectbg/<Pilot>      (native 320x240 RGBA32; any integer multiple, e.g. 1920x1440)
+ *     textures/pack/port/selectbg/<Pilot>      (native 320x240 RGBA16; any integer multiple, e.g. 1920x1440)
  * When the entry exists for the selected pilot, the settings screen draws it instead of the grey fill and hides
  * the shared portrait frame. Pilots without an entry keep the stock look, so packs can add them one at a time.
  *
@@ -20,7 +20,7 @@ extern "C" void GDiffuser_RegisterLoadedAssetBuffer(const void* buffer, size_t s
 
 namespace {
 constexpr int kPilots = 30;
-constexpr size_t kBufSize = 320 * 240 * 4; // RGBA32: full colour, no 5-bit banding
+constexpr size_t kBufSize = 320 * 240 * 2;
 
 /* Same order as the CHARACTER_* enum (sPortraitCompTexInfos in decomp/src/overlays/ovl_i4/machine.c). */
 const char* const kNames[kPilots] = {
