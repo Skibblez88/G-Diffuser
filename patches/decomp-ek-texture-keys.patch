@@ -1,0 +1,28 @@
+diff --git a/src/game/object.c b/src/game/object.c
+index a49fffb..90b39bb 100644
+--- a/src/game/object.c
++++ b/src/game/object.c
+@@ -37,6 +37,7 @@ extern unsigned int gdx_lookup_common_asset_rom_offset(unsigned long long sym_ad
+ extern const char* gdx_lookup_common_asset_o2r_key(unsigned long long sym_addr);
+ extern int GDiffuser_LoadAssetBytes(const char* key, void* out, size_t outSize, size_t* copiedSize);
+ extern void GDiffuser_RegisterLoadedAssetBuffer(const void* buffer, size_t size, const char* key);
++extern const char* GDiffuser_LookupLoadedAssetKey(const void* buffer, size_t minSize, int requireUnmodified);
+ 
+ extern void gdx_record_dma_load(unsigned int rdram_phys, unsigned int rom_offset, unsigned int size);
+ extern unsigned char* gdx_rdram;
+@@ -461,6 +462,15 @@ u8* func_i2_800AE578(unk_80077D50* arg0, bool arg1) {
+                 var_s7[D_800E3A20].unk_04 = var_s3;
+                 D_800E3A20++;
+             }
++            {
++                /* gdx_ek_assets_fill registers the disk-filled source arrays under "ek/<symbol>";
++                   the decoded arena copy the draws sample was never registered, so texture packs
++                   could not replace expansion-kit textures (64DD logo, copyright, DD cups/trophies). */
++                const char* ekKey = GDiffuser_LookupLoadedAssetKey(arg0->unk_04, 0, 0);
++                if (ekKey != NULL) {
++                    GDiffuser_RegisterLoadedAssetBuffer(var_s3, (size_t) (arg0->height * arg0->width * 2), ekKey);
++                }
++            }
+ #else
+             var_s7[D_800E3A20].unk_00 = arg0->unk_04;
+             var_s7[D_800E3A20].unk_04 = var_s3;
