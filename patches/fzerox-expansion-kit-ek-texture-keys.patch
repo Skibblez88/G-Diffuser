@@ -1,0 +1,25 @@
+diff --git a/src/overlays/ovl_i2/object.c b/src/overlays/ovl_i2/object.c
+index 6075b01..59b0696 100644
+--- a/src/overlays/ovl_i2/object.c
++++ b/src/overlays/ovl_i2/object.c
+@@ -179,6 +179,20 @@ u8* func_i2_800AE578(unk_80077D50* arg0, bool arg1) {
+                 var_fp = var_s3;
+                 var_s6 = true;
+             }
++#ifdef PORT
++            {
++                /* The disk-sourced bytes are registered under "ek/<symbol>" when the disk is loaded
++                 * (port/gen/EkAssetBindings.c); the decoded copy the draws actually use was not, so
++                 * texture packs never matched expansion-kit textures. Carry the key over. */
++                extern const char* GDiffuser_LookupLoadedAssetKey(const void* buffer, size_t minSize,
++                                                                  int requireUnmodified);
++                extern void GDiffuser_RegisterLoadedAssetBuffer(const void* buffer, size_t size, const char* key);
++                const char* ekKey = GDiffuser_LookupLoadedAssetKey(arg0->unk_04, 0, 0);
++                if (ekKey != NULL) {
++                    GDiffuser_RegisterLoadedAssetBuffer(var_s3, (size_t) (arg0->height * arg0->width * 2), ekKey);
++                }
++            }
++#endif
+             var_s7[D_i2_800D5EF0].unk_00 = arg0->unk_04;
+             var_s7[D_i2_800D5EF0].unk_04 = var_s3;
+             D_i2_800D5EF0++;

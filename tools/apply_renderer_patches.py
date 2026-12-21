@@ -8,9 +8,12 @@ import pathlib, subprocess, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 # patches/<submodule>-<name>.patch applies to that submodule (libultraship, decomp, ...).
 for patch in sorted((root / "patches").glob("*.patch")):
-    lus = root / patch.name.split("-", 1)[0]
-    if not lus.is_dir():
-        sys.exit(f"{patch.name}: no submodule directory {lus.name}")
+    # longest submodule directory name that prefixes the patch name ("fzerox-expansion-kit-...")
+    subs = sorted((d for d in root.iterdir() if d.is_dir() and patch.name.startswith(d.name + "-")),
+                  key=lambda d: len(d.name), reverse=True)
+    if not subs:
+        sys.exit(f"{patch.name}: no matching submodule directory")
+    lus = subs[0]
     for extra in ([], ["--ignore-whitespace"]):
         r = subprocess.run(["git", "-C", str(lus), "apply", "--whitespace=nowarn", *extra, str(patch)],
                            capture_output=True, text=True)
