@@ -1,0 +1,60 @@
+diff --git a/src/game/common.c b/src/game/common.c
+index 1a49d00..8fd3a31 100644
+--- a/src/game/common.c
++++ b/src/game/common.c
+@@ -412,6 +412,20 @@ void func_8007DEF0(void) {
+             }
+         }
+     } else {
++#endif
++#ifdef PORT
++        /* X Cup clears were never recorded (the array only covers Jack..Joker, so stock wrote one
++           element past it). Keep the best X Cup difficulty in a port setting so the cup select
++           screen can show its cleared X's like the other cups. */
++        if (cupType == X_CUP) {
++            extern int CVarGetInteger(const char* name, int defaultValue);
++            extern void CVarSetInteger(const char* name, int value);
++            extern void CVarSave(void);
++            if (CVarGetInteger("gGdx.XCupDifficultiesCleared", 0) < var_a0) {
++                CVarSetInteger("gGdx.XCupDifficultiesCleared", var_a0);
++                CVarSave();
++            }
++        } else
+ #endif
+         if (gCupNumDifficultiesCleared[cupType] < var_a0) {
+             gCupNumDifficultiesCleared[cupType] = var_a0;
+diff --git a/src/overlays/course_select/course_select.c b/src/overlays/course_select/course_select.c
+index 1ebb210..266df97 100644
+--- a/src/overlays/course_select/course_select.c
++++ b/src/overlays/course_select/course_select.c
+@@ -1387,7 +1387,18 @@ Gfx* CourseSelect_CupDraw(Gfx* gfx, Object* cupObj) {
+         OBJECT_COUNTER(cupObj) = 0;
+     }
+ 
++#ifdef PORT
++    if (spA4 == X_CUP) {
++        extern int CVarGetInteger(const char* name, int defaultValue);
++        cupDifficultiesCleared = CVarGetInteger("gGdx.XCupDifficultiesCleared", 0);
++    } else if (spA4 < X_CUP) {
++        cupDifficultiesCleared = gCupNumDifficultiesCleared[spA4];
++    } else {
++        cupDifficultiesCleared = 0;
++    }
++#else
+     cupDifficultiesCleared = gCupNumDifficultiesCleared[spA4];
++#endif
+     yOffset = (SQ(OBJECT_COUNTER(cupObj)) * 3) / 2;
+ 
+     switch (spA4) {
+@@ -1410,7 +1421,11 @@ Gfx* CourseSelect_CupDraw(Gfx* gfx, Object* cupObj) {
+     gfx = func_80078EA0_impl(gfx, sCupSelectCompTexInfos[spA4], OBJECT_LEFT(cupObj), OBJECT_TOP(cupObj) + yOffset, 1, 0,
+                              0, 1.0f, 1.0f, false);
+ 
++#ifdef PORT
++    if ((gSelectedMode == MODE_GP_RACE) && (spA4 <= X_CUP)) {
++#else
+     if ((gSelectedMode == MODE_GP_RACE) && (spA4 <= JOKER_CUP)) {
++#endif
+         alpha = ((OBJECT_TOP(cupObj) - 49) * 255) / 36;
+         if (cupOption == spA4) {
+             gDPSetPrimColor(gfx++, 0, 0, 255, 255, 255, 255);
